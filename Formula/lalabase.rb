@@ -2,6 +2,9 @@
 class Lalabase < Formula
   desc "Tickets, messages and meetings from Lalabase in your terminal"
   homepage "https://github.com/lalabase/lalabase-cli"
+  # Named although newer Homebrews read it from the address: older ones read
+  # "64" from arm64 there, and would never see an upgrade.
+  version "0.1.0"
   license "MIT"
 
   on_macos do

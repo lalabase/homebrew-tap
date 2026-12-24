@@ -31,4 +31,6 @@ jobs:
           brew tap lalabase/tap "$PWD"
           brew install lalabase/tap/lalabase
           brew test lalabase/tap/lalabase
-          brew audit --formula --strict lalabase/tap/lalabase
+          # Not its rule on versions: it calls the line redundant that older
+          # Homebrews need (see the formula).
+          brew audit --formula --strict --except=version --os=all --arch=all lalabase/tap/lalabase
