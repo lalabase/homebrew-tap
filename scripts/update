@@ -1,0 +1,79 @@
+#!/bin/sh
+# Writes Formula/lalabase.rb for a release of lalabase/lalabase-cli:
+#   scripts/update v0.2.0
+# The checksums come from the release's own checksums.txt.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+	echo "update: $1" >&2
+	exit 1
+}
+
+[ $# -eq 1 ] || fail "usage: scripts/update VERSION"
+tag=$1
+case "$tag" in
+*[!v0-9.]*) fail "$tag is no released version like v0.1.0" ;;
+esac
+printf '%s\n' "$tag" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+' || fail "$tag is no released version like v0.1.0"
+
+base=https://github.com/lalabase/lalabase-cli/releases/download/$tag
+sums=$(curl -fsSL "$base/checksums.txt") || fail "no checksums at $base"
+
+# source_of prints the url and sha256 lines for one platform.
+source_of() {
+	file=lalabase_${tag}_$1.tar.gz
+	sum=$(printf '%s\n' "$sums" | awk -v file="$file" '$2 == file { print $1 }')
+	printf '%s\n' "$sum" | grep -qxE '[0-9a-f]{64}' || fail "no checksum for $file"
+	printf '      url "%s/%s"\n      sha256 "%s"\n' "$base" "$file" "$sum"
+}
+
+mac_arm=$(source_of darwin_arm64)
+mac_intel=$(source_of darwin_amd64)
+linux_arm=$(source_of linux_arm64)
+linux_intel=$(source_of linux_amd64)
+
+mkdir -p Formula
+cat >Formula/lalabase.rb <<FORMULA
+# Written by scripts/update for every release. Change it there.
+class Lalabase < Formula
+  desc "Tickets, messages and meetings from Lalabase in your terminal"
+  homepage "https://github.com/lalabase/lalabase-cli"
+  license "MIT"
+
+  on_macos do
+    on_arm do
+$mac_arm
+    end
+    on_intel do
+$mac_intel
+    end
+  end
+
+  on_linux do
+    on_arm do
+$linux_arm
+    end
+    on_intel do
+$linux_intel
+    end
+  end
+
+  def install
+    bin.install "lalabase"
+    prefix.install "THIRD_PARTY_LICENSES"
+  end
+
+  def caveats
+    <<~EOS
+      End the Claude Code sessions you started with x before you upgrade:
+      an upgrade moves the program, and they show an error after every answer.
+    EOS
+  end
+
+  test do
+    assert_equal "lalabase v#{version}\n", shell_output("#{bin}/lalabase version")
+  end
+end
+FORMULA
+echo "Formula/lalabase.rb is at $tag"

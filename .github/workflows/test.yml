@@ -1,0 +1,34 @@
+# Installs the formula as a user does, on Linux and macOS, and runs its test.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: install from this checkout
+        run: |
+          set -eu
+          # Linux runners have Homebrew, but not on the PATH.
+          command -v brew >/dev/null || eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          git checkout -q -B main
+          brew tap lalabase/tap "$PWD"
+          brew install lalabase/tap/lalabase
+          brew test lalabase/tap/lalabase
+          brew audit --formula --strict lalabase/tap/lalabase
